@@ -359,14 +359,28 @@ import SiteLayout from '../layouts/SiteLayout.astro';
             ...(options.headers || {})
           }
         });
-        if (response.status === 404) return null;
+        const method = (options.method || 'GET').toUpperCase();
+        if (method === 'GET' && response.status === 404) return null;
         const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.message || ('GitHub request failed: ' + response.status));
+        if (!response.ok) {
+          if (method === 'PUT') {
+            const hint = response.status === 404 || response.status === 403
+              ? ' Check the private repository, branch, and token write permissions.'
+              : response.status === 409 || response.status === 422
+                ? ' Check the target file and branch, then use Sync now to merge before retrying.'
+                : '';
+            throw new Error('GitHub did not confirm the upload (HTTP ' + response.status + ').' + hint);
+          }
+          throw new Error(body.message || ('GitHub request failed: ' + response.status));
+        }
+        if (method === 'PUT' && response.status !== 200 && response.status !== 201) {
+          throw new Error('GitHub did not return a completed write (HTTP ' + response.status + ').');
+        }
         return body;
       }
 
       async function getCloudFile(cfg) {
-        return githubRequest(githubApiUrl(cfg), cfg.token);
+        return githubRequest(githubApiUrl(cfg), cfg.token, { cache: 'no-store' });
       }
 
       function mergeEntries(localEntries, remoteEntries) {
@@ -402,19 +416,28 @@ import SiteLayout from '../layouts/SiteLayout.astro';
           const existing = await getCloudFile(cfg);
           sha = existing?.sha || null;
         }
-        const payload = await encryptEntries(cfg.passphrase, entries);
+        const payload = JSON.stringify(await encryptEntries(cfg.passphrase, entries), null, 2);
         const apiBase = githubApiUrl({ ...cfg, branch: '' });
         const body = {
           message: 'Update encrypted Gateway to Freedom journal',
-          content: utf8ToB64(JSON.stringify(payload, null, 2))
+          content: utf8ToB64(payload)
         };
         if (sha) body.sha = sha;
         if (cfg.branch) body.branch = cfg.branch;
-        await githubRequest(apiBase, cfg.token, {
+        const written = await githubRequest(apiBase, cfg.token, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         });
+        const writtenSha = written?.content?.sha;
+        if (!/^[a-f0-9]{40}$/i.test(writtenSha || '')) {
+          throw new Error('GitHub did not return a file ID for the upload.');
+        }
+        const saved = await getCloudFile(cfg);
+        if (saved?.sha !== writtenSha || typeof saved.content !== 'string' ||
+            b64ToUtf8(saved.content) !== payload) {
+          throw new Error('Could not verify the encrypted backup on GitHub. Keep the local copy and retry Sync now.');
+        }
       }
 
       async function runCloudAction(action) {
@@ -431,7 +454,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
             status.textContent = result.sha ? 'Downloaded, decrypted, and merged' : 'No cloud file yet';
           } else if (action === 'push') {
             await uploadCloudJournal(cfg);
-            status.textContent = 'Encrypted upload complete';
+            status.textContent = 'Encrypted upload verified';
           } else {
             const remote = await getCloudFile(cfg);
             if (remote) {
@@ -443,7 +466,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
             } else {
               await uploadCloudJournal(cfg, null);
             }
-            status.textContent = 'Synced — local and cloud are current';
+            status.textContent = 'Synced — cloud backup verified';
           }
         } catch (err) {
           status.textContent = 'Sync error';
