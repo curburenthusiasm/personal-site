@@ -1,0 +1,489 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+---
+
+<SiteLayout title="Gateway to Freedom" description="Private, browser-local Gateway to Freedom journal and progress dashboard.">
+  <section class="page-title">
+    <div class="wide-container">
+      <p class="section-kicker">PRIVATE JOURNAL · LOCAL-FIRST</p>
+      <h1>Gateway to Freedom</h1>
+      <p>Fill out the daily protocol, track trends, and keep your entries on this device. Nothing you type here is committed to GitHub or sent anywhere by this page.</p>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <div class="wide-container freedom-shell">
+      <div class="freedom-toolbar panel">
+        <div>
+          <strong>Storage:</strong> browser-local only
+          <span id="save-status" class="status-text">No unsaved changes</span>
+        </div>
+        <div class="toolbar-actions">
+          <button id="new-entry" type="button" class="refresh-button">New entry</button>
+          <button id="export-data" type="button" class="secondary-button">Export JSON</button>
+          <label class="secondary-button file-button">Import JSON<input id="import-data" type="file" accept="application/json" /></label>
+        </div>
+      </div>
+
+      <div class="metric-grid dashboard-metrics" aria-label="Progress summary">
+        <article class="metric-card"><h3>Entries</h3><p id="stat-entries" class="metric-value">0</p><p class="metric-meta">Saved on this device</p></article>
+        <article class="metric-card"><h3>Total Freedom Reps</h3><p id="stat-reps" class="metric-value">0</p><p class="metric-meta">Concrete actions recorded</p></article>
+        <article class="metric-card"><h3>Latest Freedom Ratio</h3><p id="stat-ratio" class="metric-value">—</p><p class="metric-meta">Independent income ÷ essential expenses</p></article>
+        <article class="metric-card"><h3>Latest Cash Runway</h3><p id="stat-runway" class="metric-value">—</p><p class="metric-meta">Cash reserves ÷ essential monthly expenses</p></article>
+        <article class="metric-card"><h3>Latest Alignment</h3><p id="stat-alignment" class="metric-value">—</p><p class="metric-meta">Five Trees total /25</p></article>
+      </div>
+
+      <div class="panel chart-panel">
+        <div class="section-topline compact-topline">
+          <div>
+            <p class="section-kicker">TREND</p>
+            <h2 class="section-heading small-heading">Freedom Ratio over time</h2>
+          </div>
+        </div>
+        <canvas id="ratio-chart" height="180" aria-label="Freedom Ratio trend chart"></canvas>
+      </div>
+
+      <form id="freedom-form" class="journal-form">
+        <input type="hidden" id="entry-id" />
+
+        <section class="journal-card">
+          <div class="journal-card-head">
+            <div>
+              <p class="section-kicker">DAILY ENTRY</p>
+              <h2>Gateway to Freedom</h2>
+            </div>
+            <div class="entry-meta-grid">
+              <label>Date<input id="entry-date" type="date" required /></label>
+              <label>Day #<input id="entry-day" type="number" min="1" step="1" required /></label>
+              <label>Theme<input id="entry-theme" type="text" placeholder="e.g. Freedom Through Discernment" /></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="journal-card">
+          <p class="section-kicker">01 · FREEDOM METRICS</p>
+          <div class="form-grid three">
+            <label>Energy /10<input id="energy" type="number" min="0" max="10" step="1" /></label>
+            <label>Internal freedom /10<input id="internalFreedom" type="number" min="0" max="10" step="1" /></label>
+            <label>Self-trust /10<input id="selfTrust" type="number" min="0" max="10" step="1" /></label>
+            <label>Reflective awareness /10<input id="reflectiveAwareness" type="number" min="0" max="10" step="1" /></label>
+            <label>Personal agency /10<input id="personalAgency" type="number" min="0" max="10" step="1" /></label>
+            <label>Internal optionality /10<input id="internalOptionality" type="number" min="0" max="10" step="1" /></label>
+            <label>Independent monthly income ($)<input id="independentIncome" type="number" min="0" step="0.01" /></label>
+            <label>Essential monthly expenses ($)<input id="essentialExpenses" type="number" min="0" step="0.01" /></label>
+            <label>Cash reserves ($)<input id="cashReserves" type="number" min="0" step="0.01" /></label>
+          </div>
+          <div class="calculated-grid">
+            <div><span>Freedom Ratio</span><strong id="calc-ratio">—</strong></div>
+            <div><span>Cash-only runway</span><strong id="calc-runway">—</strong></div>
+            <div><span>Internal Freedom Index</span><strong id="calc-internal">—</strong></div>
+          </div>
+        </section>
+
+        <section class="journal-card">
+          <p class="section-kicker">02 · ALIGNMENT</p>
+          <div class="form-grid five alignment-grid">
+            <label>Awareness /5<input id="alignAwareness" type="number" min="0" max="5" step="1" /></label>
+            <label>Intention /5<input id="alignIntention" type="number" min="0" max="5" step="1" /></label>
+            <label>Trust /5<input id="alignTrust" type="number" min="0" max="5" step="1" /></label>
+            <label>Love /5<input id="alignLove" type="number" min="0" max="5" step="1" /></label>
+            <label>Unity /5<input id="alignUnity" type="number" min="0" max="5" step="1" /></label>
+          </div>
+          <p class="alignment-total">Alignment total: <strong id="calc-alignment">— /25</strong></p>
+        </section>
+
+        <section class="journal-card">
+          <p class="section-kicker">03 · HOLY GRAIL</p>
+          <div class="prompt-block">
+            <label><strong>The Grail</strong><span>What is the Holy Grail I am actually seeking beneath money, status, or escape?</span><textarea id="grail" rows="4"></textarea></label>
+            <label><strong>The Purpose</strong><span>Whom or what does this Grail serve—myself, family, values, contribution, or something larger?</span><textarea id="purpose" rows="4"></textarea></label>
+            <label><strong>The Guardian</strong><span>What wound, fear, inherited rule, or false dependency is blocking the quest today?</span><textarea id="guardian" rows="4"></textarea></label>
+            <label><strong>The Revelation</strong><span>What truth or insight did I notice today that I might have ignored before?</span><textarea id="revelation" rows="4"></textarea></label>
+            <label><strong>The Quest</strong><span>What one concrete action today or tomorrow moves me one step closer to the Grail?</span><textarea id="quest" rows="4"></textarea></label>
+            <label><strong>Unnecessary burden</strong><span>What could I responsibly release?</span><textarea id="burden" rows="3"></textarea></label>
+          </div>
+        </section>
+
+        <section class="journal-card">
+          <p class="section-kicker">04 · FREEDOM REPS</p>
+          <p class="helper">One meaningful concrete action per line. Ideas do not count until acted on.</p>
+          <textarea id="freedomReps" rows="7" placeholder="Financial subtraction: ...&#10;Operational subtraction: ...&#10;Purpose alignment: ..."></textarea>
+          <p class="rep-count">Total Reps: <strong id="calc-reps">0</strong></p>
+          <label class="wide-label">Observable evidence that I moved toward greater freedom today<textarea id="evidence" rows="4"></textarea></label>
+        </section>
+
+        <section class="journal-card">
+          <p class="section-kicker">05 · PRACTICE</p>
+          <div class="check-grid">
+            <label><input id="prayerDone" type="checkbox" /> Prayer completed</label>
+            <label><input id="meditationDone" type="checkbox" /> Meditation completed</label>
+            <label><input id="mantrasDone" type="checkbox" /> Mantras completed</label>
+          </div>
+
+          <details class="practice-details">
+            <summary>Prayer</summary>
+            <p>God, thank You for my life, my family, my abilities, and the opportunities before me. Grant me discernment to recognize what matters, courage to act responsibly, and wisdom to release what I cannot control. Protect my family and guide my decisions. Help me build prosperity without greed, independence without selfishness, and strength without losing compassion. May the freedom I build serve what is good, meaningful, and true. Amen.</p>
+          </details>
+
+          <details class="practice-details">
+            <summary>Meditation</summary>
+            <p>Close your eyes and breathe slowly. Imagine your ordinary life after financial independence has become normal. Your obligations are manageable. Your calendar contains chosen work, family, exploration, rest, and service. Ask: <em>What am I building this freedom to make possible?</em> Then ask: <em>What part of that life can I practice today?</em> Sit with the answer without forcing it. End with: <strong>I do not need to see the entire path. I need to take the next meaningful step.</strong></p>
+          </details>
+
+          <details class="practice-details">
+            <summary>Mantras</summary>
+            <div class="mantra-list">
+              <p>My time is mine to direct responsibly.</p>
+              <p>My attention is mine to direct.</p>
+              <p>My judgment is mine to exercise.</p>
+              <p>Fear is information, not an instruction.</p>
+              <p>I build financial independence through disciplined, sustainable action.</p>
+              <p>I can love deeply without surrendering my agency.</p>
+              <p>I seek God's guidance with humility and discernment.</p>
+              <p>My freedom serves family, truth, love, and meaningful contribution.</p>
+              <p>I notice. I discern. I choose. I build. I live.</p>
+            </div>
+          </details>
+        </section>
+
+        <section class="journal-card">
+          <p class="section-kicker">06 · CLOSEOUT</p>
+          <label class="wide-label">Closing reflection<textarea id="closingReflection" rows="4" placeholder="What did today teach me about freedom?"></textarea></label>
+          <label class="wide-label">Tomorrow's single most important Freedom Rep<textarea id="tomorrowRep" rows="3"></textarea></label>
+          <div class="form-actions">
+            <button type="submit" class="refresh-button">Save entry</button>
+            <button id="delete-entry" type="button" class="danger-button" hidden>Delete entry</button>
+          </div>
+        </section>
+      </form>
+
+      <section class="panel history-panel">
+        <div class="section-topline compact-topline">
+          <div>
+            <p class="section-kicker">HISTORY</p>
+            <h2 class="section-heading small-heading">Saved entries</h2>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead><tr><th>Date</th><th>Day</th><th>Theme</th><th>Ratio</th><th>Alignment</th><th>Reps</th><th></th></tr></thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+        <p id="empty-history" class="helper">No entries saved yet.</p>
+      </section>
+
+      <section class="privacy-note">
+        <strong>Privacy model:</strong> entries are saved to <code>localStorage</code> in this browser only. Clearing browser data removes them. Use <strong>Export JSON</strong> regularly for backup. Importing replaces/merges entries by ID. This page intentionally does not contain a GitHub token or remote write capability.
+      </section>
+    </div>
+  </section>
+
+  <script is:inline>
+    (() => {
+      const STORAGE_KEY = 'gateway-to-freedom-journal-v1';
+      const $ = (id) => document.getElementById(id);
+      const ids = [
+        'entry-date','entry-day','entry-theme','energy','internalFreedom','selfTrust','reflectiveAwareness','personalAgency','internalOptionality',
+        'independentIncome','essentialExpenses','cashReserves','alignAwareness','alignIntention','alignTrust','alignLove','alignUnity',
+        'grail','purpose','guardian','revelation','quest','burden','freedomReps','evidence','closingReflection','tomorrowRep'
+      ];
+      const checks = ['prayerDone','meditationDone','mantrasDone'];
+      let entries = loadEntries();
+
+      function loadEntries() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+          return Array.isArray(raw) ? raw : [];
+        } catch (_) { return []; }
+      }
+
+      function persist() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        $('save-status').textContent = 'Saved locally';
+        render();
+      }
+
+      function num(id) {
+        const v = $(id).value;
+        return v === '' ? null : Number(v);
+      }
+
+      function textValue(id) { return $(id).value.trim(); }
+
+      function lines(value) {
+        return value.split(/\n+/).map(v => v.trim()).filter(Boolean);
+      }
+
+      function ratio(income, expenses) {
+        return expenses > 0 && income != null ? (income / expenses) * 100 : null;
+      }
+
+      function runway(cash, expenses) {
+        return expenses > 0 && cash != null ? cash / expenses : null;
+      }
+
+      function internalIndex(entry) {
+        const vals = ['energy','internalFreedom','selfTrust','reflectiveAwareness','personalAgency','internalOptionality']
+          .map(k => entry[k]).filter(v => typeof v === 'number' && !Number.isNaN(v));
+        return vals.length ? vals.reduce((a,b) => a+b,0) / vals.length : null;
+      }
+
+      function alignmentTotal(entry) {
+        const vals = ['alignAwareness','alignIntention','alignTrust','alignLove','alignUnity']
+          .map(k => entry[k]).filter(v => typeof v === 'number' && !Number.isNaN(v));
+        return vals.length === 5 ? vals.reduce((a,b) => a+b,0) : null;
+      }
+
+      function collect() {
+        const entry = { id: $('entry-id').value || crypto.randomUUID(), updatedAt: new Date().toISOString() };
+        ids.forEach(id => {
+          const el = $(id);
+          if (el.type === 'number') entry[id] = num(id);
+          else entry[id] = textValue(id);
+        });
+        checks.forEach(id => entry[id] = $(id).checked);
+        entry.reps = lines(entry.freedomReps || '');
+        entry.freedomRatio = ratio(entry.independentIncome, entry.essentialExpenses);
+        entry.cashRunway = runway(entry.cashReserves, entry.essentialExpenses);
+        entry.internalIndex = internalIndex(entry);
+        entry.alignmentTotal = alignmentTotal(entry);
+        return entry;
+      }
+
+      function setForm(entry) {
+        $('entry-id').value = entry.id || '';
+        ids.forEach(id => {
+          if ($(id)) $(id).value = entry[id] ?? '';
+        });
+        checks.forEach(id => $(id).checked = Boolean(entry[id]));
+        $('delete-entry').hidden = !entry.id;
+        updateCalculations();
+        window.scrollTo({ top: document.querySelector('.journal-form').offsetTop - 70, behavior: 'smooth' });
+      }
+
+      function nextDayNumber() {
+        if (!entries.length) return 54;
+        return Math.max(...entries.map(e => Number(e['entry-day']) || 0)) + 1;
+      }
+
+      function resetForm() {
+        $('freedom-form').reset();
+        $('entry-id').value = '';
+        $('entry-date').value = new Date().toISOString().slice(0,10);
+        $('entry-day').value = nextDayNumber();
+        $('delete-entry').hidden = true;
+        updateCalculations();
+      }
+
+      function updateCalculations() {
+        const e = collect();
+        $('calc-ratio').textContent = e.freedomRatio == null ? '—' : e.freedomRatio.toFixed(1) + '%';
+        $('calc-runway').textContent = e.cashRunway == null ? '—' : e.cashRunway.toFixed(2) + ' months';
+        $('calc-internal').textContent = e.internalIndex == null ? '—' : e.internalIndex.toFixed(2) + '/10';
+        $('calc-alignment').textContent = e.alignmentTotal == null ? '— /25' : e.alignmentTotal + ' /25';
+        $('calc-reps').textContent = e.reps.length;
+        $('save-status').textContent = 'Unsaved changes';
+      }
+
+      function render() {
+        const sorted = [...entries].sort((a,b) => (a['entry-date'] || '').localeCompare(b['entry-date'] || ''));
+        const latest = sorted[sorted.length - 1];
+        $('stat-entries').textContent = entries.length;
+        $('stat-reps').textContent = entries.reduce((sum,e) => sum + (Array.isArray(e.reps) ? e.reps.length : lines(e.freedomReps || '').length), 0);
+        $('stat-ratio').textContent = latest?.freedomRatio == null ? '—' : latest.freedomRatio.toFixed(1) + '%';
+        $('stat-runway').textContent = latest?.cashRunway == null ? '—' : latest.cashRunway.toFixed(2) + ' mo';
+        $('stat-alignment').textContent = latest?.alignmentTotal == null ? '—' : latest.alignmentTotal + '/25';
+
+        const body = $('history-body');
+        body.innerHTML = '';
+        [...sorted].reverse().forEach(e => {
+          const tr = document.createElement('tr');
+          const reps = Array.isArray(e.reps) ? e.reps.length : lines(e.freedomReps || '').length;
+          tr.innerHTML = '<td>' + escapeHtml(e['entry-date'] || '') + '</td>' +
+            '<td>' + escapeHtml(String(e['entry-day'] || '')) + '</td>' +
+            '<td>' + escapeHtml(e['entry-theme'] || '') + '</td>' +
+            '<td>' + (e.freedomRatio == null ? '—' : e.freedomRatio.toFixed(1) + '%') + '</td>' +
+            '<td>' + (e.alignmentTotal == null ? '—' : e.alignmentTotal + '/25') + '</td>' +
+            '<td>' + reps + '</td>' +
+            '<td><button class="table-button" data-edit="' + e.id + '" type="button">Edit</button></td>';
+          body.appendChild(tr);
+        });
+        $('empty-history').hidden = entries.length > 0;
+        drawChart(sorted);
+      }
+
+      function escapeHtml(v) {
+        return v.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch]));
+      }
+
+      function drawChart(sorted) {
+        const canvas = $('ratio-chart');
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(320, rect.width);
+        const height = 180;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr,dpr);
+        ctx.clearRect(0,0,width,height);
+        const styles = getComputedStyle(document.documentElement);
+        const line = styles.getPropertyValue('--line').trim();
+        const accent = styles.getPropertyValue('--accent').trim();
+        const muted = styles.getPropertyValue('--muted').trim();
+        ctx.strokeStyle = line;
+        ctx.fillStyle = muted;
+        ctx.font = '11px ui-monospace, monospace';
+        const pad = {l:42,r:16,t:12,b:28};
+        [0,25,50,75,100].forEach(v => {
+          const y = pad.t + (100-v)/100 * (height-pad.t-pad.b);
+          ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(width-pad.r,y); ctx.stroke();
+          ctx.fillText(v+'%', 4, y+4);
+        });
+        const pts = sorted.filter(e => typeof e.freedomRatio === 'number' && !Number.isNaN(e.freedomRatio));
+        if (!pts.length) {
+          ctx.fillText('Save entries with income and expenses to build the trend.', pad.l, height/2);
+          return;
+        }
+        ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.beginPath();
+        pts.forEach((e,i) => {
+          const x = pts.length === 1 ? (pad.l + width-pad.r)/2 : pad.l + i/(pts.length-1)*(width-pad.l-pad.r);
+          const y = pad.t + (100-Math.min(100,e.freedomRatio))/100*(height-pad.t-pad.b);
+          i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+        });
+        ctx.stroke();
+      }
+
+      $('freedom-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const entry = collect();
+        const idx = entries.findIndex(e => e.id === entry.id);
+        if (idx >= 0) entries[idx] = entry; else entries.push(entry);
+        persist();
+        setForm(entry);
+      });
+
+      $('delete-entry').addEventListener('click', () => {
+        const id = $('entry-id').value;
+        if (!id || !confirm('Delete this local journal entry?')) return;
+        entries = entries.filter(e => e.id !== id);
+        persist();
+        resetForm();
+      });
+
+      $('new-entry').addEventListener('click', resetForm);
+
+      $('history-body').addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-edit]');
+        if (!btn) return;
+        const entry = entries.find(e => e.id === btn.dataset.edit);
+        if (entry) setForm(entry);
+      });
+
+      $('export-data').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({version:1, exportedAt:new Date().toISOString(), entries}, null, 2)], {type:'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'gateway-to-freedom-backup-' + new Date().toISOString().slice(0,10) + '.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      $('import-data').addEventListener('change', async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          const incoming = Array.isArray(parsed) ? parsed : parsed.entries;
+          if (!Array.isArray(incoming)) throw new Error('No entries array found');
+          const map = new Map(entries.map(e => [e.id,e]));
+          incoming.forEach(e => { if (e && e.id) map.set(e.id,e); });
+          entries = [...map.values()];
+          persist();
+          resetForm();
+          alert('Import complete.');
+        } catch (err) {
+          alert('Could not import this file: ' + err.message);
+        } finally {
+          event.target.value = '';
+        }
+      });
+
+      ids.concat(checks).forEach(id => {
+        const el = $(id);
+        el?.addEventListener('input', updateCalculations);
+        el?.addEventListener('change', updateCalculations);
+      });
+
+      window.addEventListener('resize', () => drawChart([...entries].sort((a,b) => (a['entry-date'] || '').localeCompare(b['entry-date'] || ''))));
+      document.querySelector('.theme-toggle')?.addEventListener('click', () => setTimeout(render, 0));
+
+      resetForm();
+      render();
+    })();
+  </script>
+
+  <style>
+    .freedom-shell { display:grid; gap:18px; }
+    .freedom-toolbar { padding:16px; display:flex; justify-content:space-between; gap:16px; align-items:center; flex-wrap:wrap; }
+    .toolbar-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .status-text { margin-left:10px; color:var(--muted); font:10px var(--mono); }
+    .secondary-button,.danger-button,.table-button { border:1px solid var(--line); border-radius:8px; padding:9px 12px; background:var(--surface); color:var(--ink); cursor:pointer; font:700 10px var(--mono); }
+    .danger-button { border-color:#a33; color:#a33; }
+    .file-button input { display:none; }
+    .dashboard-metrics { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .chart-panel,.history-panel { padding:18px; }
+    #ratio-chart { width:100%; display:block; }
+    .compact-topline { margin-bottom:12px; }
+    .small-heading { font-size:1.35rem; margin-bottom:0; }
+    .journal-form { display:grid; gap:16px; }
+    .journal-card { border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); padding:clamp(18px,3vw,28px); }
+    .journal-card h2 { margin:0; font-size:1.6rem; }
+    .journal-card-head { display:flex; justify-content:space-between; align-items:end; gap:22px; flex-wrap:wrap; }
+    .entry-meta-grid { display:grid; grid-template-columns:140px 90px minmax(220px,1fr); gap:10px; flex:1; }
+    .form-grid { display:grid; gap:12px; }
+    .form-grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .form-grid.five { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    label { display:grid; gap:6px; color:var(--muted); font:600 11px/1.4 var(--mono); }
+    input,textarea { width:100%; border:1px solid var(--line); border-radius:8px; background:var(--page); color:var(--ink); padding:10px 11px; font:inherit; }
+    textarea { resize:vertical; line-height:1.55; font-family:var(--sans); font-size:.96rem; }
+    .calculated-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:16px; }
+    .calculated-grid > div { padding:14px; border:1px solid var(--line); border-radius:9px; background:var(--surface-2); }
+    .calculated-grid span { display:block; color:var(--muted); font:10px var(--mono); }
+    .calculated-grid strong { display:block; margin-top:4px; font:700 1.2rem var(--mono); }
+    .alignment-total,.rep-count { margin:14px 0 0; font:600 12px var(--mono); }
+    .prompt-block { display:grid; gap:14px; }
+    .prompt-block label span { color:var(--muted); font-family:var(--sans); font-weight:400; }
+    .wide-label { margin-top:16px; }
+    .helper { color:var(--muted); font-size:.88rem; }
+    .check-grid { display:flex; gap:18px; flex-wrap:wrap; }
+    .check-grid label { display:flex; align-items:center; gap:8px; }
+    .check-grid input { width:auto; }
+    .practice-details { margin-top:12px; padding:11px 13px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+    .practice-details summary { cursor:pointer; font:700 11px var(--mono); }
+    .practice-details p { color:var(--muted); }
+    .mantra-list p { margin:.4rem 0; }
+    .form-actions { display:flex; gap:10px; margin-top:16px; }
+    .table-wrap { overflow-x:auto; }
+    .history-table { width:100%; border-collapse:collapse; }
+    .history-table th,.history-table td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+    .history-table th { color:var(--muted); font:700 10px var(--mono); }
+    .history-table td { font-size:.9rem; }
+    .privacy-note { padding:14px 16px; border-left:3px solid var(--accent); background:var(--accent-soft); color:var(--muted); font-size:.88rem; }
+    @media (max-width:900px) {
+      .dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .form-grid.five { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      .form-grid.three,.calculated-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .entry-meta-grid { grid-template-columns:1fr 1fr; }
+      .entry-meta-grid label:last-child { grid-column:1/-1; }
+    }
+    @media (max-width:600px) {
+      .dashboard-metrics,.form-grid.three,.form-grid.five,.calculated-grid,.entry-meta-grid { grid-template-columns:1fr; }
+      .entry-meta-grid label:last-child { grid-column:auto; }
+      .freedom-toolbar { align-items:stretch; }
+      .toolbar-actions { display:grid; grid-template-columns:1fr 1fr; }
+      .toolbar-actions > * { text-align:center; }
+    }
+  </style>
+</SiteLayout>
