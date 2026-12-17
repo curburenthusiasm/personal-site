@@ -7,7 +7,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
     <div class="wide-container">
       <p class="section-kicker">PRIVATE JOURNAL · LOCAL-FIRST</p>
       <h1>Gateway to Freedom</h1>
-      <p>Fill out the daily protocol, track trends, and keep your entries on this device. Nothing you type here is committed to GitHub or sent anywhere by this page.</p>
+      <p>Fill out the daily protocol, track trends, and keep a local copy on this device. Optional encrypted cloud sync can store only ciphertext in a private GitHub repository so the same journal can be used across devices.</p>
     </div>
   </section>
 
@@ -24,6 +24,34 @@ import SiteLayout from '../layouts/SiteLayout.astro';
           <label class="secondary-button file-button">Import JSON<input id="import-data" type="file" accept="application/json" /></label>
         </div>
       </div>
+
+
+      <section class="panel cloud-panel" aria-labelledby="cloud-sync-title">
+        <div class="section-topline compact-topline">
+          <div>
+            <p class="section-kicker">ENCRYPTED CLOUD SYNC</p>
+            <h2 id="cloud-sync-title" class="section-heading small-heading">Private cross-device backup</h2>
+            <p class="helper">Your journal is encrypted in this browser with AES-GCM before upload. The passphrase is never stored or sent. The GitHub token is kept only for this browser session.</p>
+          </div>
+          <span id="cloud-status" class="cloud-status">Not configured</span>
+        </div>
+        <div class="cloud-grid">
+          <label>Private repo (owner/name)<input id="cloud-repo" type="text" placeholder="curburenthusiasm/private-journal" autocomplete="off" /></label>
+          <label>Encrypted file path<input id="cloud-path" type="text" value="gateway-to-freedom.enc.json" autocomplete="off" /></label>
+          <label>Branch<input id="cloud-branch" type="text" placeholder="main" autocomplete="off" /></label>
+          <label>Fine-grained GitHub token<input id="cloud-token" type="password" placeholder="Contents: Read and write" autocomplete="off" /></label>
+          <label>Encryption passphrase<input id="cloud-passphrase" type="password" placeholder="Never stored — use the same passphrase on every device" autocomplete="new-password" /></label>
+        </div>
+        <div class="cloud-actions">
+          <button id="cloud-sync" type="button" class="refresh-button">Sync now</button>
+          <button id="cloud-download" type="button" class="secondary-button">Download & merge</button>
+          <button id="cloud-upload" type="button" class="secondary-button">Encrypt & upload</button>
+          <button id="cloud-clear-session" type="button" class="secondary-button">Forget session token</button>
+        </div>
+        <div class="cloud-security">
+          <strong>Security model:</strong> PBKDF2-SHA-256 (310,000 iterations) derives a 256-bit AES-GCM key from your passphrase. A new random salt and IV are generated for every upload. GitHub receives only the encrypted payload and metadata needed to decrypt it later.
+        </div>
+      </section>
 
       <div class="metric-grid dashboard-metrics" aria-label="Progress summary">
         <article class="metric-card"><h3>Entries</h3><p id="stat-entries" class="metric-value">0</p><p class="metric-meta">Saved on this device</p></article>
@@ -174,7 +202,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       </section>
 
       <section class="privacy-note">
-        <strong>Privacy model:</strong> entries are saved to <code>localStorage</code> in this browser only. Clearing browser data removes them. Use <strong>Export JSON</strong> regularly for backup. Importing replaces/merges entries by ID. This page intentionally does not contain a GitHub token or remote write capability.
+        <strong>Privacy model:</strong> entries remain in <code>localStorage</code> for fast local use. Optional cloud sync encrypts the complete journal before it leaves the browser. The encryption passphrase is never stored. The GitHub token is session-only and is not embedded in the site or committed to the repository. Keep JSON exports as an additional backup.
       </section>
     </div>
   </section>
@@ -182,6 +210,9 @@ import SiteLayout from '../layouts/SiteLayout.astro';
   <script is:inline>
     (() => {
       const STORAGE_KEY = 'gateway-to-freedom-journal-v1';
+      const CLOUD_CONFIG_KEY = 'gateway-to-freedom-cloud-config-v1';
+      const CLOUD_TOKEN_KEY = 'gateway-to-freedom-cloud-token-session-v1';
+      const KDF_ITERATIONS = 310000;
       const $ = (id) => document.getElementById(id);
       const ids = [
         'entry-date','entry-day','entry-theme','energy','internalFreedom','selfTrust','reflectiveAwareness','personalAgency','internalOptionality',
@@ -190,6 +221,237 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       ];
       const checks = ['prayerDone','meditationDone','mantrasDone'];
       let entries = loadEntries();
+
+
+      function bytesToB64(bytes) {
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.length)));
+        }
+        return btoa(binary);
+      }
+
+      function b64ToBytes(value) {
+        const binary = atob(value);
+        const out = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+        return out;
+      }
+
+      function utf8ToB64(value) {
+        return bytesToB64(new TextEncoder().encode(value));
+      }
+
+      function b64ToUtf8(value) {
+        return new TextDecoder().decode(b64ToBytes(value.replace(/\n/g, '')));
+      }
+
+      async function deriveEncryptionKey(passphrase, salt, iterations = KDF_ITERATIONS) {
+        const material = await crypto.subtle.importKey(
+          'raw',
+          new TextEncoder().encode(passphrase),
+          { name: 'PBKDF2' },
+          false,
+          ['deriveKey']
+        );
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+          material,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      async function encryptEntries(passphrase, sourceEntries) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveEncryptionKey(passphrase, salt);
+        const plaintext = new TextEncoder().encode(JSON.stringify({
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          entries: sourceEntries
+        }));
+        const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+        return {
+          format: 'gateway-to-freedom-encrypted-v1',
+          cipher: 'AES-GCM-256',
+          kdf: 'PBKDF2-SHA256',
+          iterations: KDF_ITERATIONS,
+          salt: bytesToB64(salt),
+          iv: bytesToB64(iv),
+          ciphertext: bytesToB64(new Uint8Array(encrypted)),
+          updatedAt: new Date().toISOString()
+        };
+      }
+
+      async function decryptEntries(passphrase, payload) {
+        if (!payload || payload.format !== 'gateway-to-freedom-encrypted-v1') {
+          throw new Error('Unsupported encrypted journal format.');
+        }
+        const salt = b64ToBytes(payload.salt);
+        const iv = b64ToBytes(payload.iv);
+        const key = await deriveEncryptionKey(passphrase, salt, payload.iterations || KDF_ITERATIONS);
+        let decrypted;
+        try {
+          decrypted = await crypto.subtle.decrypt(
+            { name: 'AES-GCM', iv },
+            key,
+            b64ToBytes(payload.ciphertext)
+          );
+        } catch (_) {
+          throw new Error('Could not decrypt cloud journal. Check the passphrase.');
+        }
+        const parsed = JSON.parse(new TextDecoder().decode(decrypted));
+        if (!Array.isArray(parsed.entries)) throw new Error('Decrypted data does not contain journal entries.');
+        return parsed.entries;
+      }
+
+      function cloudConfig() {
+        return {
+          repo: $('cloud-repo').value.trim(),
+          path: ($('cloud-path').value.trim() || 'gateway-to-freedom.enc.json').replace(/^\/+/, ''),
+          branch: $('cloud-branch').value.trim()
+        };
+      }
+
+      function saveCloudConfig() {
+        localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cloudConfig()));
+      }
+
+      function loadCloudConfig() {
+        try {
+          const cfg = JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY) || '{}');
+          $('cloud-repo').value = cfg.repo || '';
+          $('cloud-path').value = cfg.path || 'gateway-to-freedom.enc.json';
+          $('cloud-branch').value = cfg.branch || '';
+        } catch (_) {}
+        $('cloud-token').value = sessionStorage.getItem(CLOUD_TOKEN_KEY) || '';
+      }
+
+      function validateCloudInputs() {
+        const cfg = cloudConfig();
+        const token = $('cloud-token').value.trim();
+        const passphrase = $('cloud-passphrase').value;
+        if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cfg.repo)) throw new Error('Enter the private repository as owner/name.');
+        if (!cfg.path) throw new Error('Enter an encrypted file path.');
+        if (!token) throw new Error('Enter a GitHub token with Contents read/write permission for the private repository.');
+        if (passphrase.length < 12) throw new Error('Use an encryption passphrase of at least 12 characters.');
+        sessionStorage.setItem(CLOUD_TOKEN_KEY, token);
+        saveCloudConfig();
+        return { ...cfg, token, passphrase };
+      }
+
+      function githubApiUrl(cfg) {
+        const path = cfg.path.split('/').map(encodeURIComponent).join('/');
+        const base = 'https://api.github.com/repos/' + encodeURIComponent(cfg.repo.split('/')[0]) + '/' + encodeURIComponent(cfg.repo.split('/')[1]) + '/contents/' + path;
+        return cfg.branch ? base + '?ref=' + encodeURIComponent(cfg.branch) : base;
+      }
+
+      async function githubRequest(url, token, options = {}) {
+        const response = await fetch(url, {
+          ...options,
+          headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: 'Bearer ' + token,
+            'X-GitHub-Api-Version': '2022-11-28',
+            ...(options.headers || {})
+          }
+        });
+        if (response.status === 404) return null;
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || ('GitHub request failed: ' + response.status));
+        return body;
+      }
+
+      async function getCloudFile(cfg) {
+        return githubRequest(githubApiUrl(cfg), cfg.token);
+      }
+
+      function mergeEntries(localEntries, remoteEntries) {
+        const byId = new Map();
+        [...remoteEntries, ...localEntries].forEach(entry => {
+          if (!entry || !entry.id) return;
+          const existing = byId.get(entry.id);
+          if (!existing) {
+            byId.set(entry.id, entry);
+            return;
+          }
+          const a = Date.parse(existing.updatedAt || '') || 0;
+          const b = Date.parse(entry.updatedAt || '') || 0;
+          if (b >= a) byId.set(entry.id, entry);
+        });
+        return [...byId.values()];
+      }
+
+      async function downloadCloudJournal(cfg, merge = true) {
+        const remote = await getCloudFile(cfg);
+        if (!remote) return { entries: [], sha: null };
+        const payload = JSON.parse(b64ToUtf8(remote.content));
+        const remoteEntries = await decryptEntries(cfg.passphrase, payload);
+        const merged = merge ? mergeEntries(entries, remoteEntries) : remoteEntries;
+        entries = merged;
+        persist();
+        return { entries: remoteEntries, sha: remote.sha };
+      }
+
+      async function uploadCloudJournal(cfg, knownSha = undefined) {
+        let sha = knownSha;
+        if (sha === undefined) {
+          const existing = await getCloudFile(cfg);
+          sha = existing?.sha || null;
+        }
+        const payload = await encryptEntries(cfg.passphrase, entries);
+        const apiBase = githubApiUrl({ ...cfg, branch: '' });
+        const body = {
+          message: 'Update encrypted Gateway to Freedom journal',
+          content: utf8ToB64(JSON.stringify(payload, null, 2))
+        };
+        if (sha) body.sha = sha;
+        if (cfg.branch) body.branch = cfg.branch;
+        await githubRequest(apiBase, cfg.token, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+      }
+
+      async function runCloudAction(action) {
+        const status = $('cloud-status');
+        const sync = $('cloud-sync');
+        const pull = $('cloud-download');
+        const push = $('cloud-upload');
+        [sync, pull, push].forEach(b => b.disabled = true);
+        try {
+          const cfg = validateCloudInputs();
+          status.textContent = action === 'sync' ? 'Syncing…' : action === 'pull' ? 'Downloading…' : 'Encrypting…';
+          if (action === 'pull') {
+            const result = await downloadCloudJournal(cfg, true);
+            status.textContent = result.sha ? 'Downloaded, decrypted, and merged' : 'No cloud file yet';
+          } else if (action === 'push') {
+            await uploadCloudJournal(cfg);
+            status.textContent = 'Encrypted upload complete';
+          } else {
+            const remote = await getCloudFile(cfg);
+            if (remote) {
+              const payload = JSON.parse(b64ToUtf8(remote.content));
+              const remoteEntries = await decryptEntries(cfg.passphrase, payload);
+              entries = mergeEntries(entries, remoteEntries);
+              persist();
+              await uploadCloudJournal(cfg, remote.sha);
+            } else {
+              await uploadCloudJournal(cfg, null);
+            }
+            status.textContent = 'Synced — local and cloud are current';
+          }
+        } catch (err) {
+          status.textContent = 'Sync error';
+          alert(err.message || String(err));
+        } finally {
+          [sync, pull, push].forEach(b => b.disabled = false);
+        }
+      }
 
       function loadEntries() {
         try {
@@ -355,6 +617,18 @@ import SiteLayout from '../layouts/SiteLayout.astro';
         ctx.stroke();
       }
 
+
+      $('cloud-sync').addEventListener('click', () => runCloudAction('sync'));
+      $('cloud-download').addEventListener('click', () => runCloudAction('pull'));
+      $('cloud-upload').addEventListener('click', () => runCloudAction('push'));
+      $('cloud-clear-session').addEventListener('click', () => {
+        sessionStorage.removeItem(CLOUD_TOKEN_KEY);
+        $('cloud-token').value = '';
+        $('cloud-passphrase').value = '';
+        $('cloud-status').textContent = 'Session credentials cleared';
+      });
+      ['cloud-repo','cloud-path','cloud-branch'].forEach(id => $(id).addEventListener('change', saveCloudConfig));
+
       $('freedom-form').addEventListener('submit', (event) => {
         event.preventDefault();
         const entry = collect();
@@ -419,6 +693,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       window.addEventListener('resize', () => drawChart([...entries].sort((a,b) => (a['entry-date'] || '').localeCompare(b['entry-date'] || ''))));
       document.querySelector('.theme-toggle')?.addEventListener('click', () => setTimeout(render, 0));
 
+      loadCloudConfig();
       resetForm();
       render();
     })();
@@ -426,6 +701,13 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 
   <style>
     .freedom-shell { display:grid; gap:18px; }
+
+    .cloud-panel { padding:18px; }
+    .cloud-status { border:1px solid var(--line); border-radius:999px; padding:5px 9px; color:var(--muted); font:700 10px var(--mono); white-space:nowrap; }
+    .cloud-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .cloud-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    .cloud-security { margin-top:14px; padding:12px 14px; border-left:3px solid var(--accent); background:var(--accent-soft); color:var(--muted); font-size:.84rem; }
+
     .freedom-toolbar { padding:16px; display:flex; justify-content:space-between; gap:16px; align-items:center; flex-wrap:wrap; }
     .toolbar-actions { display:flex; gap:8px; flex-wrap:wrap; }
     .status-text { margin-left:10px; color:var(--muted); font:10px var(--mono); }
@@ -473,6 +755,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
     .privacy-note { padding:14px 16px; border-left:3px solid var(--accent); background:var(--accent-soft); color:var(--muted); font-size:.88rem; }
     @media (max-width:900px) {
       .dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .cloud-grid { grid-template-columns:1fr; }
       .form-grid.five { grid-template-columns:repeat(3,minmax(0,1fr)); }
       .form-grid.three,.calculated-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .entry-meta-grid { grid-template-columns:1fr 1fr; }
