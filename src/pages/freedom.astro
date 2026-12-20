@@ -1,5 +1,9 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
+
+const scriptModules = import.meta.glob('../data/freedom-scripts/*.json', { eager: true, import: 'default' });
+const freedomScripts = Object.values(scriptModules).sort((a: any, b: any) => a.day - b.day) as any[];
+const latestScript = freedomScripts[freedomScripts.length - 1];
 ---
 
 <SiteLayout title="Gateway to Freedom" description="Private, browser-local Gateway to Freedom journal and progress dashboard.">
@@ -59,7 +63,48 @@ import SiteLayout from '../layouts/SiteLayout.astro';
         <article class="metric-card"><h3>Latest Freedom Ratio</h3><p id="stat-ratio" class="metric-value">—</p><p class="metric-meta">Independent income ÷ essential expenses</p></article>
         <article class="metric-card"><h3>Latest Cash Runway</h3><p id="stat-runway" class="metric-value">—</p><p class="metric-meta">Cash reserves ÷ essential monthly expenses</p></article>
         <article class="metric-card"><h3>Latest Alignment</h3><p id="stat-alignment" class="metric-value">—</p><p class="metric-meta">Five Trees total /25</p></article>
+        <article class="metric-card"><h3>Monthly Freedom Gap</h3><p id="stat-gap" class="metric-value">—</p><p class="metric-meta">Essential expenses minus independent income</p></article>
+        <article class="metric-card"><h3>Last Measurement</h3><p id="stat-measured" class="metric-value">—</p><p class="metric-meta">Date of latest saved journal entry</p></article>
       </div>
+
+      <section class="journal-card daily-script-card" aria-labelledby="daily-script-title">
+        <div class="script-header">
+          <div>
+            <p class="section-kicker">TODAY'S SCRIPT · VERSIONED IN GITHUB</p>
+            <h2 id="daily-script-title">Day {latestScript?.day} — {latestScript?.theme}</h2>
+            <p class="date-line">{latestScript?.date}</p>
+          </div>
+          <label class="script-selector">Script archive
+            <select id="script-select">
+              {freedomScripts.slice().reverse().map((script: any) => (
+                <option value={script.day} selected={script.day === latestScript?.day}>Day {script.day} · {script.date} · {script.theme}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div id="script-message" class="daily-message">{latestScript?.message}</div>
+        <div class="script-principle"><strong>Principle:</strong> <span id="script-principle">{latestScript?.principle}</span></div>
+        <details class="script-details">
+          <summary>View the complete daily script</summary>
+          <div class="script-full">
+            <h3>Holy Grail prompts</h3>
+            <ol id="script-grail-prompts">
+              {latestScript?.holyGrailPrompts?.map((prompt: string) => <li>{prompt}</li>)}
+            </ol>
+            <h3>Prayer</h3>
+            <p id="script-prayer">{latestScript?.prayer}</p>
+            <h3>Meditation</h3>
+            <p id="script-meditation">{latestScript?.meditation}</p>
+            <h3>Mantras</h3>
+            <div id="script-mantras" class="mantra-list">
+              {latestScript?.mantras?.map((m: string) => <p>{m}</p>)}
+            </div>
+          </div>
+        </details>
+        <button id="use-script" class="refresh-button" type="button">Use this script for my entry</button>
+      </section>
+
+      <script id="freedom-script-data" type="application/json" set:html={JSON.stringify(freedomScripts)}></script>
 
       <div class="panel chart-panel">
         <div class="section-topline compact-topline">
@@ -150,26 +195,18 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 
           <details class="practice-details">
             <summary>Prayer</summary>
-            <p>God, thank You for my life, my family, my abilities, and the opportunities before me. Grant me discernment to recognize what matters, courage to act responsibly, and wisdom to release what I cannot control. Protect my family and guide my decisions. Help me build prosperity without greed, independence without selfishness, and strength without losing compassion. May the freedom I build serve what is good, meaningful, and true. Amen.</p>
+            <p id="practice-prayer">{latestScript?.prayer}</p>
           </details>
 
           <details class="practice-details">
             <summary>Meditation</summary>
-            <p>Close your eyes and breathe slowly. Imagine your ordinary life after financial independence has become normal. Your obligations are manageable. Your calendar contains chosen work, family, exploration, rest, and service. Ask: <em>What am I building this freedom to make possible?</em> Then ask: <em>What part of that life can I practice today?</em> Sit with the answer without forcing it. End with: <strong>I do not need to see the entire path. I need to take the next meaningful step.</strong></p>
+            <p id="practice-meditation">{latestScript?.meditation}</p>
           </details>
 
           <details class="practice-details">
             <summary>Mantras</summary>
-            <div class="mantra-list">
-              <p>My time is mine to direct responsibly.</p>
-              <p>My attention is mine to direct.</p>
-              <p>My judgment is mine to exercise.</p>
-              <p>Fear is information, not an instruction.</p>
-              <p>I build financial independence through disciplined, sustainable action.</p>
-              <p>I can love deeply without surrendering my agency.</p>
-              <p>I seek God's guidance with humility and discernment.</p>
-              <p>My freedom serves family, truth, love, and meaningful contribution.</p>
-              <p>I notice. I discern. I choose. I build. I live.</p>
+            <div id="practice-mantras" class="mantra-list">
+              {latestScript?.mantras?.map((m: string) => <p>{m}</p>)}
             </div>
           </details>
         </section>
@@ -214,6 +251,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       const CLOUD_TOKEN_KEY = 'gateway-to-freedom-cloud-token-session-v1';
       const KDF_ITERATIONS = 310000;
       const $ = (id) => document.getElementById(id);
+      const freedomScripts = JSON.parse($('freedom-script-data')?.textContent || '[]');
       const ids = [
         'entry-date','entry-day','entry-theme','energy','internalFreedom','selfTrust','reflectiveAwareness','personalAgency','internalOptionality',
         'independentIncome','essentialExpenses','cashReserves','alignAwareness','alignIntention','alignTrust','alignLove','alignUnity',
@@ -222,6 +260,35 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       const checks = ['prayerDone','meditationDone','mantrasDone'];
       let entries = loadEntries();
 
+
+
+      function scriptByDay(day) {
+        return freedomScripts.find(s => Number(s.day) === Number(day)) || freedomScripts[freedomScripts.length - 1];
+      }
+
+      function renderDailyScript(script) {
+        if (!script) return;
+        $('daily-script-title').textContent = 'Day ' + script.day + ' — ' + script.theme;
+        $('script-message').textContent = script.message || '';
+        $('script-principle').textContent = script.principle || '';
+        $('script-prayer').textContent = script.prayer || '';
+        $('script-meditation').textContent = script.meditation || '';
+        $('script-grail-prompts').innerHTML = (script.holyGrailPrompts || []).map(p => '<li>' + escapeHtml(p) + '</li>').join('');
+        $('script-mantras').innerHTML = (script.mantras || []).map(m => '<p>' + escapeHtml(m) + '</p>').join('');
+        $('practice-prayer').textContent = script.prayer || '';
+        $('practice-meditation').textContent = script.meditation || '';
+        $('practice-mantras').innerHTML = (script.mantras || []).map(m => '<p>' + escapeHtml(m) + '</p>').join('');
+      }
+
+      function applyScriptToEntry(script) {
+        if (!script) return;
+        $('entry-date').value = script.date || '';
+        $('entry-day').value = script.day || '';
+        $('entry-theme').value = script.theme || '';
+        renderDailyScript(script);
+        updateCalculations();
+        document.querySelector('.journal-form')?.scrollIntoView({behavior:'smooth', block:'start'});
+      }
 
       function bytesToB64(bytes) {
         let binary = '';
@@ -579,6 +646,243 @@ import SiteLayout from '../layouts/SiteLayout.astro';
         $('stat-ratio').textContent = latest?.freedomRatio == null ? '—' : latest.freedomRatio.toFixed(1) + '%';
         $('stat-runway').textContent = latest?.cashRunway == null ? '—' : latest.cashRunway.toFixed(2) + ' mo';
         $('stat-alignment').textContent = latest?.alignmentTotal == null ? '—' : latest.alignmentTotal + '/25';
+        const gap = latest && latest.essentialExpenses != null && latest.independentIncome != null
+          ? Math.max(0, latest.essentialExpenses - latest.independentIncome) : null;
+        $('stat-gap').textContent = gap == null ? '—' : '
+        body.innerHTML = '';
+        [...sorted].reverse().forEach(e => {
+          const tr = document.createElement('tr');
+          const reps = Array.isArray(e.reps) ? e.reps.length : lines(e.freedomReps || '').length;
+          tr.innerHTML = '<td>' + escapeHtml(e['entry-date'] || '') + '</td>' +
+            '<td>' + escapeHtml(String(e['entry-day'] || '')) + '</td>' +
+            '<td>' + escapeHtml(e['entry-theme'] || '') + '</td>' +
+            '<td>' + (e.freedomRatio == null ? '—' : e.freedomRatio.toFixed(1) + '%') + '</td>' +
+            '<td>' + (e.alignmentTotal == null ? '—' : e.alignmentTotal + '/25') + '</td>' +
+            '<td>' + reps + '</td>' +
+            '<td><button class="table-button" data-edit="' + e.id + '" type="button">Edit</button></td>';
+          body.appendChild(tr);
+        });
+        $('empty-history').hidden = entries.length > 0;
+        drawChart(sorted);
+      }
+
+      function escapeHtml(v) {
+        return v.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch]));
+      }
+
+      function drawChart(sorted) {
+        const canvas = $('ratio-chart');
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(320, rect.width);
+        const height = 180;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr,dpr);
+        ctx.clearRect(0,0,width,height);
+        const styles = getComputedStyle(document.documentElement);
+        const line = styles.getPropertyValue('--line').trim();
+        const accent = styles.getPropertyValue('--accent').trim();
+        const muted = styles.getPropertyValue('--muted').trim();
+        ctx.strokeStyle = line;
+        ctx.fillStyle = muted;
+        ctx.font = '11px ui-monospace, monospace';
+        const pad = {l:42,r:16,t:12,b:28};
+        [0,25,50,75,100].forEach(v => {
+          const y = pad.t + (100-v)/100 * (height-pad.t-pad.b);
+          ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(width-pad.r,y); ctx.stroke();
+          ctx.fillText(v+'%', 4, y+4);
+        });
+        const pts = sorted.filter(e => typeof e.freedomRatio === 'number' && !Number.isNaN(e.freedomRatio));
+        if (!pts.length) {
+          ctx.fillText('Save entries with income and expenses to build the trend.', pad.l, height/2);
+          return;
+        }
+        ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.beginPath();
+        pts.forEach((e,i) => {
+          const x = pts.length === 1 ? (pad.l + width-pad.r)/2 : pad.l + i/(pts.length-1)*(width-pad.l-pad.r);
+          const y = pad.t + (100-Math.min(100,e.freedomRatio))/100*(height-pad.t-pad.b);
+          i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+        });
+        ctx.stroke();
+      }
+
+
+      $('script-select').addEventListener('change', () => renderDailyScript(scriptByDay($('script-select').value)));
+      $('use-script').addEventListener('click', () => applyScriptToEntry(scriptByDay($('script-select').value)));
+
+      $('cloud-sync').addEventListener('click', () => runCloudAction('sync'));
+      $('cloud-download').addEventListener('click', () => runCloudAction('pull'));
+      $('cloud-upload').addEventListener('click', () => runCloudAction('push'));
+      $('cloud-clear-session').addEventListener('click', () => {
+        sessionStorage.removeItem(CLOUD_TOKEN_KEY);
+        $('cloud-token').value = '';
+        $('cloud-passphrase').value = '';
+        $('cloud-status').textContent = 'Session credentials cleared';
+      });
+      ['cloud-repo','cloud-path','cloud-branch'].forEach(id => $(id).addEventListener('change', saveCloudConfig));
+
+      $('freedom-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const entry = collect();
+        const idx = entries.findIndex(e => e.id === entry.id);
+        if (idx >= 0) entries[idx] = entry; else entries.push(entry);
+        persist();
+        setForm(entry);
+      });
+
+      $('delete-entry').addEventListener('click', () => {
+        const id = $('entry-id').value;
+        if (!id || !confirm('Delete this local journal entry?')) return;
+        entries = entries.filter(e => e.id !== id);
+        persist();
+        resetForm();
+      });
+
+      $('new-entry').addEventListener('click', resetForm);
+
+      $('history-body').addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-edit]');
+        if (!btn) return;
+        const entry = entries.find(e => e.id === btn.dataset.edit);
+        if (entry) setForm(entry);
+      });
+
+      $('export-data').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({version:1, exportedAt:new Date().toISOString(), entries}, null, 2)], {type:'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'gateway-to-freedom-backup-' + new Date().toISOString().slice(0,10) + '.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      $('import-data').addEventListener('change', async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          const incoming = Array.isArray(parsed) ? parsed : parsed.entries;
+          if (!Array.isArray(incoming)) throw new Error('No entries array found');
+          const map = new Map(entries.map(e => [e.id,e]));
+          incoming.forEach(e => { if (e && e.id) map.set(e.id,e); });
+          entries = [...map.values()];
+          persist();
+          resetForm();
+          alert('Import complete.');
+        } catch (err) {
+          alert('Could not import this file: ' + err.message);
+        } finally {
+          event.target.value = '';
+        }
+      });
+
+      ids.concat(checks).forEach(id => {
+        const el = $(id);
+        el?.addEventListener('input', updateCalculations);
+        el?.addEventListener('change', updateCalculations);
+      });
+
+      window.addEventListener('resize', () => drawChart([...entries].sort((a,b) => (a['entry-date'] || '').localeCompare(b['entry-date'] || ''))));
+      document.querySelector('.theme-toggle')?.addEventListener('click', () => setTimeout(render, 0));
+
+      loadCloudConfig();
+      resetForm();
+      const latestScript = freedomScripts[freedomScripts.length - 1];
+      if (latestScript) {
+        $('script-select').value = String(latestScript.day);
+        renderDailyScript(latestScript);
+        if (!entries.length) applyScriptToEntry(latestScript);
+      }
+      render();
+    })();
+  </script>
+
+  <style>
+    .freedom-shell { display:grid; gap:18px; }
+
+    .daily-script-card { border-left:4px solid var(--accent); }
+    .script-header { display:flex; align-items:start; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+    .script-selector { min-width:min(100%,360px); }
+    .script-selector select { width:100%; border:1px solid var(--line); border-radius:8px; background:var(--page); color:var(--ink); padding:9px; }
+    .daily-message { margin:18px 0 12px; font-size:1.08rem; line-height:1.7; max-width:900px; }
+    .script-principle { padding:12px 14px; background:var(--accent-soft); border-left:3px solid var(--accent); margin-bottom:14px; }
+    .script-details { margin:12px 0 16px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+    .script-details summary { cursor:pointer; font:700 11px var(--mono); }
+    .script-full h3 { margin:18px 0 7px; font-size:1rem; }
+    .script-full li,.script-full p { color:var(--muted); }
+
+    .cloud-panel { padding:18px; }
+    .cloud-status { border:1px solid var(--line); border-radius:999px; padding:5px 9px; color:var(--muted); font:700 10px var(--mono); white-space:nowrap; }
+    .cloud-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .cloud-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    .cloud-security { margin-top:14px; padding:12px 14px; border-left:3px solid var(--accent); background:var(--accent-soft); color:var(--muted); font-size:.84rem; }
+
+    .freedom-toolbar { padding:16px; display:flex; justify-content:space-between; gap:16px; align-items:center; flex-wrap:wrap; }
+    .toolbar-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .status-text { margin-left:10px; color:var(--muted); font:10px var(--mono); }
+    .secondary-button,.danger-button,.table-button { border:1px solid var(--line); border-radius:8px; padding:9px 12px; background:var(--surface); color:var(--ink); cursor:pointer; font:700 10px var(--mono); }
+    .danger-button { border-color:#a33; color:#a33; }
+    .file-button input { display:none; }
+    .dashboard-metrics { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .chart-panel,.history-panel { padding:18px; }
+    #ratio-chart { width:100%; display:block; }
+    .compact-topline { margin-bottom:12px; }
+    .small-heading { font-size:1.35rem; margin-bottom:0; }
+    .journal-form { display:grid; gap:16px; }
+    .journal-card { border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); padding:clamp(18px,3vw,28px); }
+    .journal-card h2 { margin:0; font-size:1.6rem; }
+    .journal-card-head { display:flex; justify-content:space-between; align-items:end; gap:22px; flex-wrap:wrap; }
+    .entry-meta-grid { display:grid; grid-template-columns:140px 90px minmax(220px,1fr); gap:10px; flex:1; }
+    .form-grid { display:grid; gap:12px; }
+    .form-grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .form-grid.five { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    label { display:grid; gap:6px; color:var(--muted); font:600 11px/1.4 var(--mono); }
+    input,textarea { width:100%; border:1px solid var(--line); border-radius:8px; background:var(--page); color:var(--ink); padding:10px 11px; font:inherit; }
+    textarea { resize:vertical; line-height:1.55; font-family:var(--sans); font-size:.96rem; }
+    .calculated-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:16px; }
+    .calculated-grid > div { padding:14px; border:1px solid var(--line); border-radius:9px; background:var(--surface-2); }
+    .calculated-grid span { display:block; color:var(--muted); font:10px var(--mono); }
+    .calculated-grid strong { display:block; margin-top:4px; font:700 1.2rem var(--mono); }
+    .alignment-total,.rep-count { margin:14px 0 0; font:600 12px var(--mono); }
+    .prompt-block { display:grid; gap:14px; }
+    .prompt-block label span { color:var(--muted); font-family:var(--sans); font-weight:400; }
+    .wide-label { margin-top:16px; }
+    .helper { color:var(--muted); font-size:.88rem; }
+    .check-grid { display:flex; gap:18px; flex-wrap:wrap; }
+    .check-grid label { display:flex; align-items:center; gap:8px; }
+    .check-grid input { width:auto; }
+    .practice-details { margin-top:12px; padding:11px 13px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); }
+    .practice-details summary { cursor:pointer; font:700 11px var(--mono); }
+    .practice-details p { color:var(--muted); }
+    .mantra-list p { margin:.4rem 0; }
+    .form-actions { display:flex; gap:10px; margin-top:16px; }
+    .table-wrap { overflow-x:auto; }
+    .history-table { width:100%; border-collapse:collapse; }
+    .history-table th,.history-table td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+    .history-table th { color:var(--muted); font:700 10px var(--mono); }
+    .history-table td { font-size:.9rem; }
+    .privacy-note { padding:14px 16px; border-left:3px solid var(--accent); background:var(--accent-soft); color:var(--muted); font-size:.88rem; }
+    @media (max-width:900px) {
+      .dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .cloud-grid { grid-template-columns:1fr; }
+      .form-grid.five { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      .form-grid.three,.calculated-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .entry-meta-grid { grid-template-columns:1fr 1fr; }
+      .entry-meta-grid label:last-child { grid-column:1/-1; }
+    }
+    @media (max-width:600px) {
+      .dashboard-metrics,.form-grid.three,.form-grid.five,.calculated-grid,.entry-meta-grid { grid-template-columns:1fr; }
+      .entry-meta-grid label:last-child { grid-column:auto; }
+      .freedom-toolbar { align-items:stretch; }
+      .toolbar-actions { display:grid; grid-template-columns:1fr 1fr; }
+      .toolbar-actions > * { text-align:center; }
+    }
+  </style>
+</SiteLayout>
+ + gap.toLocaleString(undefined,{maximumFractionDigits:0});
+        $('stat-measured').textContent = latest?.['entry-date'] || '—';
 
         const body = $('history-body');
         body.innerHTML = '';
