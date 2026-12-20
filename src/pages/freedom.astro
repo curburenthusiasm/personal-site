@@ -649,7 +649,11 @@ const latestScript = freedomScripts[freedomScripts.length - 1];
         $('stat-alignment').textContent = latest?.alignmentTotal == null ? '—' : latest.alignmentTotal + '/25';
         const gap = latest && latest.essentialExpenses != null && latest.independentIncome != null
           ? Math.max(0, latest.essentialExpenses - latest.independentIncome) : null;
-        $('stat-gap').textContent = gap == null ? '—' : '
+        $('stat-gap').textContent = gap == null ? '—' : '$' + gap.toLocaleString(undefined, { maximumFractionDigits: 0 });
+        $('stat-measured').textContent = latest?.['entry-date'] || '—';
+
+        const body = $('history-body');
+        body.innerHTML = '';
         [...sorted].reverse().forEach(e => {
           const tr = document.createElement('tr');
           const reps = Array.isArray(e.reps) ? e.reps.length : lines(e.freedomReps || '').length;
