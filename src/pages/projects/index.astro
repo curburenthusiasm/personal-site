@@ -6,13 +6,62 @@ import ProjectCard from '../../components/ProjectCard.astro';
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const tags = [...new Set(projects.flatMap((project) => project.data.tags))].sort();
 ---
-<SiteLayout title="Projects" description="Case studies in enterprise automation, ERP/EDI, operational data, agentic systems, infrastructure, products, quantitative tooling, and applied research.">
+<SiteLayout title="What Robert can build" description="Robert turns complex operational workflows into integrated, observable systems that teams can trust and maintain.">
   <div class="wide-container">
     <header class="page-title">
-      <p class="section-kicker">ST*10 · Portfolio</p>
-      <h1>Projects</h1>
-      <p>Production systems, prototypes, products, and research. Each case study states its status and focuses on the problem, constraints, architecture, results, and lessons without exposing private operational details.</p>
+      <p class="section-kicker">Employer view · distinctive capability</p>
+      <h1>What Robert can build</h1>
+      <p class="page-lede">I turn messy, cross-team operations into dependable systems—connecting the software a business already runs, automating the handoffs between them, and making failures visible and recoverable.</p>
+      <p>The differentiator is the combination: I can understand the operational problem, work across ERP/EDI and data infrastructure, then design the automation, controls, and handoff that make the solution usable beyond its first demo. These examples show where that combination applies; each case study labels its evidence and maturity.</p>
     </header>
+
+    <section class="page-section employer-section" aria-labelledby="employer-value">
+      <p class="section-kicker">The value</p>
+      <h2 class="section-heading" id="employer-value">The work others often leave disconnected</h2>
+      <div class="employer-grid">
+        <article class="employer-card">
+          <h3>Bridge operations and engineering</h3>
+          <p>Translate what Finance, Operations, Sales, and IT actually need into interfaces and workflows across ERP, EDI, shipping, workforce, and reporting—without demanding a risky rip-and-replace.</p>
+        </article>
+        <article class="employer-card">
+          <h3>Make the whole process legible</h3>
+          <p>Connect the data trail from business event to system outcome, then expose exceptions, ownership, and next steps so teams can tell what happened and where to act.</p>
+        </article>
+        <article class="employer-card">
+          <h3>Automate without losing control</h3>
+          <p>Build repeatable, observable workflows—including AI-assisted steps—with safe reruns, auditability, recovery paths, and human approval for consequential actions.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-section employer-section" aria-labelledby="continuity-risk">
+      <p class="section-kicker">Continuity, not fear</p>
+      <h2 class="section-heading" id="continuity-risk">What is at risk when a key builder leaves?</h2>
+      <p class="section-desc">The defensible risk is concentrated knowledge and ownership—not a claim that one person is the only thing keeping a company running.</p>
+      <div class="callout employer-callout">
+        <p>In a complex operating environment, transition can expose undocumented partner rules, integration assumptions, recovery steps, and the reasoning behind cross-system fixes. The likely costs are slower incident recovery, delayed changes, more manual work, and a longer ramp for whoever inherits the systems.</p>
+      </div>
+      <p class="employer-note"><strong>The mitigation is institutional:</strong> documented interfaces and runbooks, observable jobs, shared system ownership, tested recovery paths, and time for a deliberate handoff. That is how the value becomes durable instead of person-dependent.</p>
+    </section>
+
+    <section class="page-section employer-section" aria-labelledby="authority-needed">
+      <p class="section-kicker">Conditions for delivery</p>
+      <h2 class="section-heading" id="authority-needed">The authority I need to deliver</h2>
+      <p class="section-desc">Give the role a clear mandate to improve workflows across teams, with access and decision rights matched to the impact of each change.</p>
+      <ul class="authority-list">
+        <li><strong>Set and sequence the roadmap.</strong> Bring Operations, Finance, Sales, and IT requirements together; agree on priorities, owners, and measurable outcomes.</li>
+        <li><strong>Access the systems and people needed.</strong> Provide least-privilege data/API access, subject-matter experts, and a supported path to vendors and system owners.</li>
+        <li><strong>Build and prove changes safely.</strong> Authority to design, prototype, and test in non-production, with documented change control, rollback, and named production approvers.</li>
+        <li><strong>Own the operating result.</strong> Clear accountability for reliability, monitoring, documentation, and handoff—not just delivery of code or a dashboard.</li>
+      </ul>
+      <p class="employer-note"><strong>Not blanket autonomy:</strong> production releases, financial commitments, security-sensitive access, and customer-facing business decisions should stay inside explicit approval and audit controls.</p>
+    </section>
+
+    <section class="page-section employer-section" aria-labelledby="case-studies">
+      <p class="section-kicker">ST*11 · Portfolio</p>
+      <h2 class="section-heading" id="case-studies">Selected systems and case studies</h2>
+      <p class="section-desc">Filter the work by domain. Each case study focuses on the problem, constraints, architecture, results, and lessons without exposing private operational details.</p>
+    </section>
     <div class="filters" aria-label="Filter projects by tag">
       <button class="filter-button" type="button" data-filter="all" aria-pressed="true">All</button>
       {tags.map((tag) => <button class="filter-button" type="button" data-filter={tag} aria-pressed="false">{tag}</button>)}
